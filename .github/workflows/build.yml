@@ -1,21 +1,43 @@
 name: Build APK
-on: workflow_dispatch
+on:
+  push:
+  workflow_dispatch:
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: unzip -q FakeCall.zip
+
+      - name: Tim va giai nen ma nguon
+        run: |
+          echo "=== Cac file trong repo ==="
+          find . -not -path "./.git/*" -not -path "./.git" | head -50
+          find . -iname "*.zip" -not -path "./.git/*" -print0 | while IFS= read -r -d '' z; do
+            echo "Giai nen: $z"
+            unzip -qo "$z" -d extracted
+          done
+          SETTINGS=$(find . -name settings.gradle -not -path "./.git/*" | head -1)
+          if [ -z "$SETTINGS" ]; then
+            echo "LOI: Khong tim thay file zip hoac thu muc du an (settings.gradle) trong repo."
+            exit 1
+          fi
+          DIR=$(dirname "$SETTINGS")
+          echo "Thu muc du an: $DIR"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.7
-      - run: gradle assembleDebug
-        working-directory: FakeCall
+
+      - name: Build
+        run: cd "$PROJECT_DIR" && gradle assembleDebug
+
       - uses: actions/upload-artifact@v4
         with:
           name: FakeCall-apk
-          path: FakeCall/app/build/outputs/apk/debug/app-debug.apk
+          path: "**/build/outputs/apk/debug/*.apk"
